@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cron → по-русски</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #1c1917 0%, #292524 100%);
+      min-height: 100vh;
+      padding: 2rem;
+      color: #e7e5e4;
+    }
+    .container { max-width: 560px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; color: #fff; }
+    .sub { color: #a8a29e; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .card {
+      background: rgba(41, 37, 36, 0.9);
+      border: 1px solid rgba(168, 162, 158, 0.2);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    label { display: block; color: #a8a29e; font-size: 0.85rem; margin-bottom: 0.35rem; }
+    input {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      font-size: 1rem;
+      font-family: monospace;
+      border: 2px solid #44403c;
+      border-radius: 8px;
+      background: #1c1917;
+      color: #e7e5e4;
+      margin-bottom: 0.5rem;
+    }
+    input:focus { outline: none; border-color: #f59e0b; }
+    .out {
+      font-size: 1.1rem;
+      padding: 1rem;
+      background: #292524;
+      border-radius: 8px;
+      color: #fbbf24;
+      min-height: 3rem;
+    }
+    .footer { margin-top: 2rem; font-size: 0.8rem; color: #78716c; text-align: center; }
+    .footer a { color: #a8a29e; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⏰ Cron → по-русски</h1>
+    <p class="sub">Вставь cron-выражение — получи человекочитаемый текст</p>
+
+    <div class="card">
+      <label>Cron (5 полей: минута час день месяц день_недели)</label>
+      <input type="text" id="cron" placeholder="0 9 * * *" value="0 9 * * *">
+      <div class="out" id="out">Каждый день в 09:00</div>
+    </div>
+
+    <p class="footer">
+      <a href="https://github.com/waplebe/cron-humanizer">Исходный код</a> · <a href="https://github.com/waplebe/project-ideas">project-ideas</a>
+    </p>
+  </div>
+  <script>
+    const cronEl = document.getElementById('cron');
+    const outEl = document.getElementById('out');
+
+    const days = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+    const months = ['', 'янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+    function humanize(str) {
+      const parts = str.trim().split(/\s+/);
+      if (parts.length < 5) return 'Введите 5 полей: минута час день месяц день_недели';
+
+      const [min, hour, day, month, dow] = parts;
+
+      const every = (v, name) => v === '*' || v === '?' ? `каждый ${name}` : null;
+      const at = (v, max, names) => {
+        if (v === '*' || v === '?') return null;
+        if (v.includes('/')) {
+          const [, step] = v.split('/');
+          return `каждый ${step} ${name}`;
+        }
+        if (v.includes('-')) {
+          const [a, b] = v.split('-').map(Number);
+          return `${names ? names[a] : a}–${names ? names[b] : b}`;
+        }
+        const n = parseInt(v, 10);
+        if (names && n >= 0 && n < names.length) return names[n];
+        return isNaN(n) ? v : n;
+      };
+
+      let out = [];
+      const minV = at(min, 59, null) ?? every(min, 'минуту');
+      const hourV = at(hour, 23, null) ?? every(hour, 'час');
+      const dayV = at(day, 31, null) ?? every(day, 'день месяца');
+      const monthV = at(month, 12, months) ?? every(month, 'месяц');
+      const dowV = at(dow, 6, days) ?? every(dow, 'день недели');
+
+      if (min !== '*' && min !== '?' && hour !== '*' && hour !== '?') {
+        const h = hour.padStart ? hour.padStart(2, '0') : String(hour).padStart(2, '0');
+        const m = min.padStart ? min.padStart(2, '0') : String(min).padStart(2, '0');
+        out.push(`В ${h}:${m}`);
+      } else if (hour !== '*' && hour !== '?') {
+        out.push(`В ${String(hour).padStart(2, '0')}:00`);
+      } else if (min !== '*' && min !== '?') {
+        out.push(`В минуту ${min}`);
+      }
+
+      if (dow !== '*' && dow !== '?' && !dow.includes('-') && !dow.includes(',')) {
+        const d = parseInt(dow, 10);
+        if (d >= 0 && d <= 6) out.push(days[d]);
+      }
+      if (day !== '*' && day !== '?' && !day.includes('-')) out.push(`день ${day}`);
+      if (month !== '*' && month !== '?') out.push(monthV);
+
+      if (out.length === 0) {
+        if (min === '*' && hour === '*' && day === '*' && month === '*' && (dow === '*' || dow === '?'))
+          return 'Каждую минуту';
+        return 'Каждый день в 00:00';
+      }
+      return out.join(' ') || 'Не удалось разобрать';
+    }
+
+    cronEl.addEventListener('input', function() {
+      outEl.textContent = humanize(this.value);
+    });
+    cronEl.addEventListener('change', function() {
+      outEl.textContent = humanize(this.value);
+    });
+  </script>
+</body>
+</html>
